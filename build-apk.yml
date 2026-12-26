@@ -1,0 +1,35 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unpack project
+        run: |
+          if [ -f blocky-android-source.zip ]; then unzip -o blocky-android-source.zip -x '.github/*'; fi
+          test -f app/build.gradle
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK components
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK" --licenses > /dev/null || true
+          "$SDK" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Download Three.js
+        run: curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/src/main/assets/three.min.js
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.7'
+      - name: Compile debug APK
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v6
+        with:
+          name: BlockyCinematicAI-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
